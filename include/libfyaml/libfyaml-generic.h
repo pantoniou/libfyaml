@@ -10256,11 +10256,17 @@ fy_generic_dump_primitive(FILE *fp, int level, fy_generic vv)
  * @_v:   Loop variable (lvalue) that receives each element/key
  * @_col: Collection to iterate (fy_generic sequence or mapping)
  */
+/*
+ * The iterator name is made once and passed down. A name made with
+ * __LINE__ inside the loop text can change between its uses in one expansion.
+ */
 #define fy_foreach(_v, _col) \
-	for (struct { size_t i; size_t len; } FY_LUNIQUE(_iter) = { 0, fy_len(_col) }; \
-	     FY_LUNIQUE(_iter).i < FY_LUNIQUE(_iter).len && \
-		(((_v) = fy_get_key_at_typed((_col), FY_LUNIQUE(_iter).i, __typeof__(_v))), 1); \
-	FY_LUNIQUE(_iter).i++)
+	_FY_FOREACH(_v, _col, FY_UNIQUE(_iter))
+#define _FY_FOREACH(_v, _col, _it) \
+	for (struct { size_t i; size_t len; } _it = { 0, fy_len(_col) }; \
+	     _it.i < _it.len && \
+		(((_v) = fy_get_key_at_typed((_col), _it.i, __typeof__(_v))), 1); \
+	_it.i++)
 
 /**
  * fy_foreach_key_value() - Iterate over mapping keys and values.
@@ -10273,11 +10279,13 @@ fy_generic_dump_primitive(FILE *fp, int level, fy_generic vv)
  * @_col: Mapping to iterate
  */
 #define fy_foreach_key_value(_k, _v, _col) \
-	for (struct { size_t i; size_t len; } FY_LUNIQUE(_iter) = { 0, fy_len(_col) }; \
-	     FY_LUNIQUE(_iter).i < FY_LUNIQUE(_iter).len && \
-		(((_k) = fy_get_key_at_typed((_col), FY_LUNIQUE(_iter).i, __typeof__(_k))), \
-		 ((_v) = fy_get_at_typed((_col), FY_LUNIQUE(_iter).i, __typeof__(_v))), 1); \
-	FY_LUNIQUE(_iter).i++)
+	_FY_FOREACH_KV(_k, _v, _col, FY_UNIQUE(_iter))
+#define _FY_FOREACH_KV(_k, _v, _col, _it) \
+	for (struct { size_t i; size_t len; } _it = { 0, fy_len(_col) }; \
+	     _it.i < _it.len && \
+		(((_k) = fy_get_key_at_typed((_col), _it.i, __typeof__(_k))), \
+		 ((_v) = fy_get_at_typed((_col), _it.i, __typeof__(_v))), 1); \
+	_it.i++)
 
 /**
  * fy_foreach_idx_item() - Iterate over sequence indexes and items.
@@ -10290,11 +10298,13 @@ fy_generic_dump_primitive(FILE *fp, int level, fy_generic vv)
  * @_col:  Sequence to iterate
  */
 #define fy_foreach_idx_item(_idx, _item, _col) \
-	for (struct { size_t i; size_t len; } FY_LUNIQUE(_iter) = { 0, fy_len(_col) }; \
-	     FY_LUNIQUE(_iter).i < FY_LUNIQUE(_iter).len && \
-		(((_idx) = FY_LUNIQUE(_iter).i), \
-		 ((_item) = fy_get_at_typed((_col), FY_LUNIQUE(_iter).i, __typeof__(_item))), 1); \
-	FY_LUNIQUE(_iter).i++)
+	_FY_FOREACH_IDX(_idx, _item, _col, FY_UNIQUE(_iter))
+#define _FY_FOREACH_IDX(_idx, _item, _col, _it) \
+	for (struct { size_t i; size_t len; } _it = { 0, fy_len(_col) }; \
+	     _it.i < _it.len && \
+		(((_idx) = _it.i), \
+		 ((_item) = fy_get_at_typed((_col), _it.i, __typeof__(_item))), 1); \
+	_it.i++)
 
 /* Builder-backed collection operation macros.
  * All fy_gb_*() macros forward to fy_generic_op() with the matching opcode and
