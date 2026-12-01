@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+#
+# fy_foreach() and its variants must compile after a large amount of macro
+# expansion.
+#
+# GCC keeps the origin of every macro token in a pool of locations that is
+# fixed for the translation unit. The generic macros are large, so a big
+# translation unit can use all of it. A macro that expands after that has no
+# expansion point, and __LINE__ then gives the line of its #define. A loop
+# counter named with __LINE__ at each use gets two different names in one loop,
+# and the compiler reports an undeclared _iterNNN.
+#
+# The test finds the point where the pool ends on the compiler under test, and
+# compiles fy_foreach() loops that start just before it, so that the pool ends
+# inside the loops. A compiler with no such limit is skipped.
+#
+# Environment: CC (the C compiler, required), FOREACH_INCLUDE (include directory
+# of libfyaml), FOREACH_MAX_STATEMENTS (search limit).
+
+cc=${CC:?CC is not set}
+srcdir=${SRCDIR:-$(dirname "$0")}
+inc=${FOREACH_INCLUDE:-$srcdir/../include}
+max=${FOREACH_MAX_STATEMENTS:-1000}
+loops=120
+
+tmp=$(mktemp -d) || exit 99
+trap 'rm -rf "$tmp"' EXIT
+
+heavy='c = fy_sequence(gb, fy_mapping(gb, "type", "text", "text", text));'
+
+# The prologue is three lines. In the probe file, statement I is on line 2 + 2 * I
+# and its probe on line 3 + 2 * I.
+prologue() {
+	echo '#include <libfyaml/libfyaml-generic.h>'
+	echo 'int f(struct fy_generic_builder *gb, fy_generic col, const char *text)'
+	echo '{ fy_generic v, c; int sum = 0;'
+}
+
+# Find the first statement after which a probe has lost its expansion point.
+# A probe is named from the line it is on, unless __LINE__ gives the #define.
+{
+	prologue
+	for ((i = 1; i <= max; i++)); do
+		echo "$heavy"
+		echo 'int FY_LUNIQUE(fyprobe_);'
+	done
+	echo 'return sum; }'
+} > "$tmp/probe.c"
+
+first=$($cc -I"$inc" -E -P "$tmp/probe.c" 2>/dev/null |
+	grep -o 'fyprobe_[0-9]*' |
+	awk -F_ '{ n++; if ($2 != 3 + 2 * n) { print n; exit } }')
+
+if [ -z "$first" ]; then
+	echo "1..0 # SKIP no macro location limit within $max statements"
+	exit 0
+fi
+if [ "$first" -lt 3 ]; then
+	echo "Bail out! macro location limit at statement $first"
+	exit 99
+fi
+
+# The pool ends inside statement FIRST. With one or two statements less before
+# the loops, it ends inside the loops.
+echo "1..2"
+rc=0
+t=0
+for k in $((first - 2)) $((first - 1)); do
+	t=$((t + 1))
+	{
+		prologue
+		for ((i = 1; i <= k; i++)); do
+			echo "$heavy"
+		done
+		for ((i = 1; i <= loops; i++)); do
+			echo 'fy_foreach(v, col)'
+			echo 'sum++;'
+		done
+		echo 'return sum; }'
+	} > "$tmp/loops.c"
+
+	if $cc -I"$inc" -fsyntax-only "$tmp/loops.c" > "$tmp/out.txt" 2>&1; then
+		echo "ok $t - fy_foreach after $k statements"
+	else
+		echo "not ok $t - fy_foreach after $k statements"
+		head -n 5 "$tmp/out.txt" | sed 's/^/# /'
+		rc=1
+	fi
+done
+
+exit $rc

@@ -9,6 +9,8 @@ AM_TESTS_ENVIRONMENT= \
 	TOP_BUILDDIR="${top_builddir}" \
 	SRCDIR="${srcdir}" \
 	BUILDDIR="${builddir}" \
+	CC="$(CC)" \
+	FOREACH_INCLUDE="${top_srcdir}/include" \
 	JQ="@JQ@"
 
 TESTS_ENVIRONMENT= \
@@ -16,6 +18,8 @@ TESTS_ENVIRONMENT= \
 	TOP_BUILDDIR="${top_builddir}" \
 	SRCDIR="${srcdir}" \
 	BUILDDIR="${builddir}" \
+	CC="$(CC)" \
+	FOREACH_INCLUDE="${top_srcdir}/include" \
 	JQ="@JQ@"
 
 # TEST_EXTENSIONS = .test
@@ -147,6 +151,7 @@ TESTS += testemitter-generic-failsafe.test
 TESTS += testemitter-generic.test
 TESTS += testemitter-generic-binary.test
 TESTS += testemitter-generic-image.test
+TESTS += foreach-iter-name.test
 endif
 
 if HAVE_REFLECTION_C

@@ -1862,6 +1862,20 @@ int main(void) { return 0; }
         add_testreflection_packed_tests()
     endif()
 
+    # fy_foreach() after the compiler has used its macro location pool; the
+    # script runs the host C compiler with GCC options
+    if(HAVE_GENERIC AND BASH_EXECUTABLE AND NOT WIN32 AND NOT EMSCRIPTEN)
+        add_test(
+            NAME foreach-iter-name
+            COMMAND "${BASH_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/foreach-iter-name.test"
+        )
+        set_tests_properties(foreach-iter-name PROPERTIES
+            SKIP_REGULAR_EXPRESSION "1\\.\\.0 # SKIP"
+            LABELS "foreach"
+            ENVIRONMENT "CC=${CMAKE_C_COMPILER};FOREACH_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/include"
+        )
+    endif()
+
     # Build all test dependencies as part of default 'all' target
     # Note: CMake's 'make test' target doesn't trigger builds by design.
     # Use 'make all test' or 'make check-am' or 'make build_and_test' for complete workflow.
