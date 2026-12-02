@@ -149,6 +149,7 @@ option(ENABLE_PORTABLE_TARGET "Enable portable mode (disable per-target optimiza
 option(ENABLE_STATIC_TOOLS "Tools will be compiled as static executables" OFF)
 option(ENABLE_ASAN "Enable ASAN support" OFF)
 option(ENABLE_NETWORK "Enable tests requiring network access" ON)
+option(ENABLE_SLOW_TESTS "Enable tests that take a long time to run" OFF)
 option(ENABLE_DEVMODE "Enable development mode only debugging" OFF)
 option(BUILD_TESTING "Build tests" ON)
 option(ENABLE_GENERIC "Enable generic subsystem (requires statement expressions)" ON)
@@ -1860,6 +1861,21 @@ int main(void) { return 0; }
     if(HAVE_REFLECTION AND (HAVE_CPARSE_BACKEND OR HAVE_LIBCLANG))
         add_testreflection_tests()
         add_testreflection_packed_tests()
+    endif()
+
+    # fy_foreach() after the compiler has used its macro location pool; the
+    # script runs the host C compiler with GCC options; slow (about a minute),
+    # so only with -DENABLE_SLOW_TESTS=ON
+    if(ENABLE_SLOW_TESTS AND HAVE_GENERIC AND BASH_EXECUTABLE AND NOT WIN32 AND NOT EMSCRIPTEN)
+        add_test(
+            NAME foreach-iter-name
+            COMMAND "${BASH_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/foreach-iter-name.test"
+        )
+        set_tests_properties(foreach-iter-name PROPERTIES
+            SKIP_REGULAR_EXPRESSION "1\\.\\.0 # SKIP"
+            LABELS "slow;foreach"
+            ENVIRONMENT "CC=${CMAKE_C_COMPILER};FOREACH_INCLUDE=${CMAKE_CURRENT_SOURCE_DIR}/include"
+        )
     endif()
 
     # Build all test dependencies as part of default 'all' target
