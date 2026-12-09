@@ -8112,8 +8112,9 @@ int fy_parse_set_composer(struct fy_parser *fyp, fy_parse_composer_cb cb, void *
 			      fyp->state == FYPS_END ||
 			      fyp->state == FYPS_DOCUMENT_START;
 
-	/* must not be in the middle of something */
-	fyp_error_check(fyp, can_change_composer, err_out,
+	/* must not be in the middle of something; clearing always works, as
+	 * an early stop (FYCR_OK_STOP) leaves the parser mid-stream */
+	fyp_error_check(fyp, !cb || can_change_composer, err_out,
 			"cannot change composer state at state '%s'", state_txt[fyp->state]);
 
 	/* clear */
