@@ -210,7 +210,9 @@ void fy_emit_event_free(struct fy_emitter *emit, struct fy_event *fye)
 }
 
 struct fy_eventp *
-fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list, struct fy_diag *diag,
+fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list,
+			   struct fy_token_list *recycled_token_list,
+			   struct fy_diag *diag,
 			   struct fy_document_state *fyds, enum fy_event_type type, va_list ap)
 {
 	struct fy_eventp *fyep = NULL;
@@ -314,7 +316,7 @@ fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list, struct fy_diag 
 				ttype = type == FYET_MAPPING_START ?
 							FYTT_BLOCK_MAPPING_START :
 							FYTT_BLOCK_SEQUENCE_START;
-			fyt = fy_token_create(ttype, NULL);
+			fyt = fy_token_create_rl(recycled_token_list, ttype, NULL);
 			if (!fyt) {
 				fy_error(diag, "fy_token_create() failed for %s_START\n",
 						type == FYET_MAPPING_START ? "MAPPING" : "SEQUENCE");
@@ -392,7 +394,7 @@ fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list, struct fy_diag 
 		data = NULL;
 
 		if (type == FYET_SCALAR) {
-			fyt = fy_token_create(FYTT_SCALAR, &handle, sstyle);
+			fyt = fy_token_create_rl(recycled_token_list, FYTT_SCALAR, &handle, sstyle);
 			if (!fyt) {
 				fy_error(diag, "fy_token_create() failed for %s\n",
 						"SCALAR");
@@ -407,7 +409,7 @@ fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list, struct fy_diag 
 			fyt_anchorp = &fye->scalar.anchor;
 			fyt_tagp = &fye->scalar.tag;
 		} else {
-			fyt = fy_token_create(FYTT_ALIAS, &handle, NULL);
+			fyt = fy_token_create_rl(recycled_token_list, FYTT_ALIAS, &handle, NULL);
 			if (!fyt) {
 				fy_error(diag, "fy_token_create() failed for %s\n",
 						"ALIAS");
@@ -447,7 +449,7 @@ fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list, struct fy_diag 
 			goto err_out;
 		}
 
-		fyt = fy_token_create(FYTT_ANCHOR, &handle);
+		fyt = fy_token_create_rl(recycled_token_list, FYTT_ANCHOR, &handle);
 		if (!fyt) {
 			fy_error(diag, "fy_token_create() failed\n");
 			goto err_out;
@@ -492,7 +494,7 @@ fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list, struct fy_diag 
 		handle.storage_hint = 0;
 		handle.storage_hint_valid = false;
 
-		fyt = fy_token_create(FYTT_TAG, &handle, info.prefix_length,
+		fyt = fy_token_create_rl(recycled_token_list, FYTT_TAG, &handle, info.prefix_length,
 				info.handle_length, info.uri_length, fyt_td);
 		if (!fyt) {
 			fy_error(diag, "fy_token_create() failed\n");
@@ -517,7 +519,9 @@ err_out:
 }
 
 struct fy_eventp *
-fy_eventp_create_internal(struct fy_eventp_list *recycled_list, struct fy_diag *diag,
+fy_eventp_create_internal(struct fy_eventp_list *recycled_list,
+			  struct fy_token_list *recycled_token_list,
+			  struct fy_diag *diag,
 			  struct fy_document_state *fyds,
 			  enum fy_event_type type, ...)
 {
@@ -525,7 +529,7 @@ fy_eventp_create_internal(struct fy_eventp_list *recycled_list, struct fy_diag *
 	va_list ap;
 
 	va_start(ap, type);
-	fyep = fy_eventp_vcreate_internal(recycled_list, diag, fyds, type, ap);
+	fyep = fy_eventp_vcreate_internal(recycled_list, recycled_token_list, diag, fyds, type, ap);
 	va_end(ap);
 
 	return fyep;
@@ -539,7 +543,8 @@ fy_emit_event_vcreate(struct fy_emitter *emit, enum fy_event_type type, va_list 
 	if (!emit)
 		return NULL;
 
-	fyep = fy_eventp_vcreate_internal(emit->recycled_eventp_list, emit->diag, emit->fyds, type, ap);
+	fyep = fy_eventp_vcreate_internal(emit->recycled_eventp_list, emit->recycled_token_list,
+			emit->diag, emit->fyds, type, ap);
 	if (!fyep)
 		return NULL;
 
@@ -638,7 +643,8 @@ fy_parse_event_vcreate(struct fy_parser *fyp, enum fy_event_type type, va_list a
 	if (!fyp)
 		return NULL;
 
-	fyep = fy_eventp_vcreate_internal(fyp->recycled_eventp_list, fyp->diag, fyp->current_document_state, type, ap);
+	fyep = fy_eventp_vcreate_internal(fyp->recycled_eventp_list, fyp->recycled_token_list,
+			fyp->diag, fyp->current_document_state, type, ap);
 	if (!fyep)
 		return NULL;
 
@@ -1411,6 +1417,7 @@ fy_document_iterator_event_vcreate(struct fy_document_iterator *fydi, enum fy_ev
 		return NULL;
 
 	fyep = fy_eventp_vcreate_internal(fydi->recycled_eventp_list,
+			fydi->recycled_token_list,
 			fydi->fyd ? fydi->fyd->diag : NULL,
 			fydi->fyd ? fydi->fyd->fyds : NULL,
 			type, ap);
@@ -1513,6 +1520,7 @@ fy_generic_iterator_event_vcreate(struct fy_generic_iterator *fygi, enum fy_even
 		return NULL;
 
 	fyep = fy_eventp_vcreate_internal(fygi->recycled_eventp_list,
+			fygi->recycled_token_list,
 			NULL,
 			NULL,	/* fyds */
 			type, ap);

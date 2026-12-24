@@ -299,7 +299,8 @@ fygi_fast_event_attach_comments(struct fygi_fast_event_data *gd,
 }
 
 static int
-fygi_fast_event_attach_collection_end_comment(struct fygi_fast_event_data *gd,
+fygi_fast_event_attach_collection_end_comment(struct fy_generic_iterator *fygi,
+					      struct fygi_fast_event_data *gd,
 					      struct fy_event *fye, fy_generic v)
 {
 	struct fy_token *fyt;
@@ -333,7 +334,7 @@ fygi_fast_event_attach_collection_end_comment(struct fygi_fast_event_data *gd,
 		else
 			ttype = FYTT_BLOCK_END;
 
-		fyt = fy_token_create(ttype, NULL);
+		fyt = fy_token_create_rl(fygi->recycled_token_list, ttype, NULL);
 		if (!fyt)
 			return -1;
 		created = true;
@@ -512,7 +513,7 @@ fygi_emit_event_create(struct fy_generic_iterator *fygi, struct fy_emitter *emit
 
 		/* attach any comments, the style comes from the collection */
 		fygi_fast_event_get_data(fygi, emit, v, gd);
-		(void)fygi_fast_event_attach_collection_end_comment(gd, fye, v);
+		(void)fygi_fast_event_attach_collection_end_comment(fygi, gd, fye, v);
 		fygi_fast_event_cleanup_data(gd);
 
 		return fye;
@@ -684,7 +685,7 @@ fygi_event_create(struct fy_generic_iterator *fygi, fy_generic v, bool start,
 			(start ?
 				(cstyle == FYCS_FLOW ? FYTT_FLOW_MAPPING_START : FYTT_BLOCK_MAPPING_START) :
 				FYTT_FLOW_MAPPING_END);
-		fyt = fy_token_create(ttype, NULL, 0);
+		fyt = fy_token_create_rl(fygi->recycled_token_list, ttype, NULL, 0);
 		if (!fyt)
 			goto err_out;
 	}
