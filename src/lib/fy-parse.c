@@ -264,13 +264,15 @@ struct fy_token *fy_token_vqueue(struct fy_parser *fyp, enum fy_token_type type,
 	return fyt;
 }
 
-struct fy_token *fy_token_queue(struct fy_parser *fyp, enum fy_token_type type, ...)
+/* the type is unsigned so that it takes the hidden token types too */
+struct fy_token *fy_token_queue(struct fy_parser *fyp, unsigned int type, ...)
 {
+	enum fy_token_type ttype = type;
 	va_list ap;
 	struct fy_token *fyt;
 
 	va_start(ap, type);
-	fyt = fy_token_vqueue(fyp, type, ap);
+	fyt = fy_token_vqueue(fyp, ttype, ap);
 	va_end(ap);
 
 	return fyt;
@@ -2463,6 +2465,16 @@ int fy_scan_directive(struct fy_parser *fyp)
 		FYP_PARSE_ERROR_CHECK(fyp, i, 1, FYEM_SCAN, c >= 0 || c == FYUG_EOF, err_out,
 			"Bad UTF8 input while scanning unknown %%TAG directive");
 
+		/* queue it, a directive must still be followed by a document start */
+		fy_fill_atom_start(fyp, &handle);
+		fy_advance_by(fyp, i);
+		fy_fill_atom_end(fyp, &handle);
+
+		fyt = fy_token_queue(fyp, FYTT_UNKNOWN_DIRECTIVE, &handle);
+		fyp_error_check(fyp, fyt, err_out,
+				"fy_token_queue() failed");
+
+		i = 0;
 		if (fy_is_ws(lastc) && c == '#') {
 			while ((c = fy_parse_peek_at(fyp, i)) >= 0 && !fyp_is_lb(fyp, c))
 				i++;
@@ -5947,9 +5959,10 @@ struct fy_token *fy_scan(struct fy_parser *fyp)
 {
 	struct fy_token *fyt;
 
-	fyt = fy_scan_remove(fyp, fy_scan_peek(fyp));
+	while (fy_token_is_hidden(fyt = fy_scan_remove(fyp, fy_scan_peek(fyp))))
+		fy_token_unref_rl(fyp->recycled_token_list, fyt);
 
-	if (fyt && (fyt->type == FYTT_VERSION_DIRECTIVE || fyt->type == FYTT_TAG_DIRECTIVE)) {
+	if (fy_token_is_directive(fyt)) {
 
 		/*
 		* NOTE: we need to update the document state with the contents of
@@ -6047,7 +6060,7 @@ fy_parse_node(struct fy_parser *fyp, struct fy_token *fyt, bool is_block)
 
 	fyp_parse_debug(fyp, "parse_node: is_block=%s - fyt %s",
 			is_block ? "true" : "false",
-			fy_token_type_txt[fyt->type]);
+			fy_token_type_name(fyt));
 
 	if (fyt->type == FYTT_ALIAS) {
 		fy_parse_state_set(fyp, fy_parse_state_pop(fyp));
@@ -6075,7 +6088,7 @@ fy_parse_node(struct fy_parser *fyp, struct fy_token *fyt, bool is_block)
 				"failed to peek token");
 
 		fyp_parse_debug(fyp, "parse_node: ANCHOR|TAG got -  fyt %s",
-			fy_token_type_txt[fyt->type]);
+			fy_token_type_name(fyt));
 
 		FYP_TOKEN_ERROR_CHECK(fyp, fyt, FYEM_PARSE,
 				fyt->type != FYTT_ALIAS, err_out,
@@ -6523,13 +6536,18 @@ static struct fy_eventp *fy_parse_internal(struct fy_parser *fyp)
 
 		/* process directives */
 		had_directives = false;
-		while (fyt->type == FYTT_VERSION_DIRECTIVE ||
-			fyt->type == FYTT_TAG_DIRECTIVE) {
+		while (fy_token_is_directive(fyt)) {
 
 			had_directives = true;
 			fyp->had_directives = true;
 
-			if (fyt->type == FYTT_VERSION_DIRECTIVE) {
+			if (fy_token_is_hidden(fyt)) {
+
+				/* an unknown directive, nothing to apply */
+				fy_token_unref_rl(fyp->recycled_token_list, fy_scan_remove(fyp, fyt));
+				fyt = NULL;
+
+			} else if (fyt->type == FYTT_VERSION_DIRECTIVE) {
 
 				rc = fy_parse_version_directive(fyp, fy_scan_remove(fyp, fyt), false);
 				fyt = NULL;
@@ -6700,8 +6718,7 @@ static struct fy_eventp *fy_parse_internal(struct fy_parser *fyp)
 		fyp_error_check(fyp, fyds, err_out,
 				"no current document state error");
 
-		if (fyt && (fyt->type == FYTT_VERSION_DIRECTIVE ||
-			    fyt->type == FYTT_TAG_DIRECTIVE)) {
+		if (fy_token_is_directive(fyt)) {
 			int cmpval = fy_document_state_version_compare(fyds, fy_version_make(1, 1));
 
 			fyp_scan_debug(fyp, "version %d.%d %s %d.%d\n",
@@ -6816,8 +6833,7 @@ static struct fy_eventp *fy_parse_internal(struct fy_parser *fyp)
 
 	case FYPS_DOCUMENT_CONTENT:
 
-		if (fyt->type == FYTT_VERSION_DIRECTIVE ||
-		    fyt->type == FYTT_TAG_DIRECTIVE ||
+		if (fy_token_is_directive(fyt) ||
 		    fyt->type == FYTT_DOCUMENT_START ||
 		    fyt->type == FYTT_DOCUMENT_END ||
 		    fyt->type == FYTT_STREAM_END) {

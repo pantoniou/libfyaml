@@ -656,7 +656,7 @@ fy_parser_set_block_only_mode(struct fy_parser *fyp, bool block_only_mode)
 	fy_fill_atom((_fyp), (_advance), alloca(sizeof(struct fy_atom)))
 
 struct fy_token *fy_token_vqueue(struct fy_parser *fyp, enum fy_token_type type, va_list ap);
-struct fy_token *fy_token_queue(struct fy_parser *fyp, enum fy_token_type type, ...);
+struct fy_token *fy_token_queue(struct fy_parser *fyp, unsigned int type, ...);
 
 struct fy_token *
 fy_token_vqueue_internal(struct fy_parser *fyp, struct fy_token_list *fytl,

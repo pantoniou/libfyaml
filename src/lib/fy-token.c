@@ -421,7 +421,7 @@ struct fy_token *fy_token_vcreate_rl(struct fy_token_recycle *fytr, enum fy_toke
 	struct fy_atom *handle;
 	struct fy_token *fyt_td;
 
-	if ((unsigned int)type >= FYTT_COUNT)
+	if ((unsigned int)type >= FYTT_COUNT && !((unsigned int)type & FYTT_HIDDEN))
 		goto err_out;
 
 	fyt = fy_token_alloc_rl(fytr);

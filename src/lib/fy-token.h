@@ -72,9 +72,22 @@ struct fy_token_comment {
 };
 
 FY_TYPE_FWD_DECL_LIST(token);
+/*
+ * Hidden token types have the FYTT_HIDDEN bit set. Only the parser sees
+ * them, fy_scan() never returns one.
+ */
+enum fy_hidden_token_type {
+	FYTT_HIDDEN = 0x100,	/* above any public token type */
+	/* an unknown %directive, the directive rules apply to it */
+	FYTT_UNKNOWN_DIRECTIVE = FYTT_HIDDEN | 1,
+};
+
 struct fy_token {
 	struct list_head node;
-	enum fy_token_type type;
+	union {
+		enum fy_token_type type;
+		enum fy_hidden_token_type hidden_type;
+	};
 	int refs;		/* when on document, we switch to reference counting */
 	size_t text_len;
 	const char *text;
@@ -256,6 +269,27 @@ fy_token_unref_rl(struct fy_token_recycle *fytr, struct fy_token *fyt)
 
 	if (--fyt->refs == 0)
 		fy_token_free_rl(fytr, fyt);
+}
+
+static inline bool
+fy_token_is_hidden(const struct fy_token *fyt)
+{
+	return fyt && (fyt->hidden_type & FYTT_HIDDEN);
+}
+
+/* hidden types have no entry in fy_token_type_txt[] */
+static inline const char *
+fy_token_type_name(const struct fy_token *fyt)
+{
+	return fy_token_is_hidden(fyt) ? "<HIDDEN>" : fy_token_type_txt[fyt->type];
+}
+
+static inline bool
+fy_token_is_directive(const struct fy_token *fyt)
+{
+	return fyt && (fyt->type == FYTT_VERSION_DIRECTIVE ||
+		       fyt->type == FYTT_TAG_DIRECTIVE ||
+		       fyt->hidden_type == FYTT_UNKNOWN_DIRECTIVE);
 }
 
 static inline FY_ALWAYS_INLINE struct fy_token *
