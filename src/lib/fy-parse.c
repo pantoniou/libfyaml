@@ -822,7 +822,7 @@ int fy_parse_setup(struct fy_parser *fyp, const struct fy_parse_cfg *cfg)
 	fy_parse_state_log_list_init(&fyp->recycled_parse_state_log);
 
 	fy_eventp_list_init(&fyp->recycled_eventp);
-	fy_token_list_init(&fyp->recycled_token);
+	fy_token_recycle_init(&fyp->recycled_token);
 
 	fy_flow_list_init(&fyp->flow_stack);
 	fyp->flow = FYFT_NONE;
@@ -871,7 +871,6 @@ void fy_parse_cleanup(struct fy_parser *fyp)
 {
 	struct fy_input *fyi, *fyin;
 	struct fy_eventp *fyep;
-	struct fy_token *fyt;
 
 	fy_parse_eventp_recycle(fyp, fyp->fyep_peek);
 
@@ -926,8 +925,7 @@ void fy_parse_cleanup(struct fy_parser *fyp)
 	}
 
 	/* and the recycled tokens */
-	while ((fyt = fy_token_list_pop(&fyp->recycled_token)) != NULL)
-		fy_token_free(fyt);
+	fy_token_recycle_drain(&fyp->recycled_token);
 
 	fy_diag_unref(fyp->diag);
 }
@@ -9246,7 +9244,7 @@ struct fy_parser_checkpoint *fy_parser_checkpoint_create(struct fy_parser *fyp)
 	fy_indent_list_init(&fypc->recycled_indent);
 	fy_parse_state_log_list_init(&fypc->recycled_parse_state_log);
 	fy_eventp_list_init(&fypc->recycled_eventp);
-	fy_token_list_init(&fypc->recycled_token);
+	fy_token_recycle_init(&fypc->recycled_token);
 	fy_flow_list_init(&fypc->flow_stack);
 	fy_flow_list_init(&fypc->recycled_flow);
 	fy_streaming_alias_list_init(&fypc->recycled_streaming_alias);

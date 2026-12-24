@@ -47,7 +47,7 @@ struct fy_eventp *fy_eventp_alloc(void)
 	return fyep;
 }
 
-void fy_eventp_clean_rl(struct fy_token_list *fytl, struct fy_eventp *fyep)
+void fy_eventp_clean_rl(struct fy_token_recycle *fytr, struct fy_eventp *fyep)
 {
 	struct fy_event *fye;
 
@@ -59,41 +59,41 @@ void fy_eventp_clean_rl(struct fy_token_list *fytl, struct fy_eventp *fyep)
 	case FYET_NONE:
 		break;
 	case FYET_STREAM_START:
-		fy_token_unref_rl(fytl, fye->stream_start.stream_start);
+		fy_token_unref_rl(fytr, fye->stream_start.stream_start);
 		break;
 	case FYET_STREAM_END:
-		fy_token_unref_rl(fytl, fye->stream_end.stream_end);
+		fy_token_unref_rl(fytr, fye->stream_end.stream_end);
 		break;
 	case FYET_DOCUMENT_START:
-		fy_token_unref_rl(fytl, fye->document_start.document_start);
+		fy_token_unref_rl(fytr, fye->document_start.document_start);
 		fy_document_state_unref(fye->document_start.document_state);
 		break;
 	case FYET_DOCUMENT_END:
-		fy_token_unref_rl(fytl, fye->document_end.document_end);
+		fy_token_unref_rl(fytr, fye->document_end.document_end);
 		break;
 	case FYET_MAPPING_START:
-		fy_token_unref_rl(fytl, fye->mapping_start.anchor);
-		fy_token_unref_rl(fytl, fye->mapping_start.tag);
-		fy_token_unref_rl(fytl, fye->mapping_start.mapping_start);
+		fy_token_unref_rl(fytr, fye->mapping_start.anchor);
+		fy_token_unref_rl(fytr, fye->mapping_start.tag);
+		fy_token_unref_rl(fytr, fye->mapping_start.mapping_start);
 		break;
 	case FYET_MAPPING_END:
-		fy_token_unref_rl(fytl, fye->mapping_end.mapping_end);
+		fy_token_unref_rl(fytr, fye->mapping_end.mapping_end);
 		break;
 	case FYET_SEQUENCE_START:
-		fy_token_unref_rl(fytl, fye->sequence_start.anchor);
-		fy_token_unref_rl(fytl, fye->sequence_start.tag);
-		fy_token_unref_rl(fytl, fye->sequence_start.sequence_start);
+		fy_token_unref_rl(fytr, fye->sequence_start.anchor);
+		fy_token_unref_rl(fytr, fye->sequence_start.tag);
+		fy_token_unref_rl(fytr, fye->sequence_start.sequence_start);
 		break;
 	case FYET_SEQUENCE_END:
-		fy_token_unref_rl(fytl, fye->sequence_end.sequence_end);
+		fy_token_unref_rl(fytr, fye->sequence_end.sequence_end);
 		break;
 	case FYET_SCALAR:
-		fy_token_unref_rl(fytl, fye->scalar.anchor);
-		fy_token_unref_rl(fytl, fye->scalar.tag);
-		fy_token_unref_rl(fytl, fye->scalar.value);
+		fy_token_unref_rl(fytr, fye->scalar.anchor);
+		fy_token_unref_rl(fytr, fye->scalar.tag);
+		fy_token_unref_rl(fytr, fye->scalar.value);
 		break;
 	case FYET_ALIAS:
-		fy_token_unref_rl(fytl, fye->alias.anchor);
+		fy_token_unref_rl(fytr, fye->alias.anchor);
 		break;
 	}
 
@@ -211,7 +211,7 @@ void fy_emit_event_free(struct fy_emitter *emit, struct fy_event *fye)
 
 struct fy_eventp *
 fy_eventp_vcreate_internal(struct fy_eventp_list *recycled_list,
-			   struct fy_token_list *recycled_token_list,
+			   struct fy_token_recycle *recycled_token_list,
 			   struct fy_diag *diag,
 			   struct fy_document_state *fyds, enum fy_event_type type, va_list ap)
 {
@@ -520,7 +520,7 @@ err_out:
 
 struct fy_eventp *
 fy_eventp_create_internal(struct fy_eventp_list *recycled_list,
-			  struct fy_token_list *recycled_token_list,
+			  struct fy_token_recycle *recycled_token_list,
 			  struct fy_diag *diag,
 			  struct fy_document_state *fyds,
 			  enum fy_event_type type, ...)

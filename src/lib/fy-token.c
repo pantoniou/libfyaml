@@ -64,7 +64,7 @@ enum fy_token_type fy_token_get_type(struct fy_token *fyt)
 	return fy_token_get_type_inline(fyt);
 }
 
-void fy_token_clean_rl(struct fy_token_list *fytl FY_UNUSED,
+void fy_token_clean_rl(struct fy_token_recycle *fytr FY_UNUSED,
 		       struct fy_token *fyt)
 {
 	struct fy_token_comment *tk;
@@ -149,12 +149,12 @@ void fy_token_clean_rl(struct fy_token_list *fytl FY_UNUSED,
 	fyt->text = NULL;
 }
 
-void fy_token_list_unref_all_rl(struct fy_token_list *fytl, struct fy_token_list *fytl_tofree)
+void fy_token_list_unref_all_rl(struct fy_token_recycle *fytr, struct fy_token_list *fytl_tofree)
 {
 	struct fy_token *fyt;
 
 	while ((fyt = fy_token_list_pop(fytl_tofree)) != NULL)
-		fy_token_unref_rl(fytl, fyt);
+		fy_token_unref_rl(fytr, fyt);
 }
 
 static bool fy_token_text_needs_rebuild(struct fy_token *fyt)
@@ -415,7 +415,7 @@ const char *fy_tag_directive_token_handle0(struct fy_token *fyt)
 	return fyt->tag_directive.handle0;
 }
 
-struct fy_token *fy_token_vcreate_rl(struct fy_token_list *fytl, enum fy_token_type type, va_list ap)
+struct fy_token *fy_token_vcreate_rl(struct fy_token_recycle *fytr, enum fy_token_type type, va_list ap)
 {
 	struct fy_token *fyt = NULL;
 	struct fy_atom *handle;
@@ -424,7 +424,7 @@ struct fy_token *fy_token_vcreate_rl(struct fy_token_list *fytl, enum fy_token_t
 	if ((unsigned int)type >= FYTT_COUNT)
 		goto err_out;
 
-	fyt = fy_token_alloc_rl(fytl);
+	fyt = fy_token_alloc_rl(fytr);
 	if (!fyt)
 		goto err_out;
 	fyt->type = type;
@@ -516,13 +516,13 @@ err_out:
 	return NULL;
 }
 
-struct fy_token *fy_token_create_rl(struct fy_token_list *fytl, enum fy_token_type type, ...)
+struct fy_token *fy_token_create_rl(struct fy_token_recycle *fytr, enum fy_token_type type, ...)
 {
 	struct fy_token *fyt;
 	va_list ap;
 
 	va_start(ap, type);
-	fyt = fy_token_vcreate_rl(fytl, type, ap);
+	fyt = fy_token_vcreate_rl(fytr, type, ap);
 	va_end(ap);
 
 	return fyt;

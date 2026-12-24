@@ -143,17 +143,77 @@ static inline bool fy_token_text_is_direct(struct fy_token *fyt)
 	return fyt->text && fyt->text != fyt->text0;
 }
 
-void fy_token_clean_rl(struct fy_token_list *fytl, struct fy_token *fyt);
-void fy_token_list_unref_all_rl(struct fy_token_list *fytl, struct fy_token_list *fytl_tofree);
+/*
+ * A list of free tokens kept for reuse. It holds at most
+ * FY_TOKEN_RECYCLE_MAX of them, e.g. a long run of scalars that are only
+ * ever freed would otherwise pile up.
+ *
+ * Only use the helpers below, they keep the count in step with the list.
+ */
+#define FY_TOKEN_RECYCLE_MAX	16
+
+struct fy_token_recycle {
+	struct fy_token_list list;
+	unsigned int count;
+};
+
+static inline void
+fy_token_recycle_init(struct fy_token_recycle *fytr)
+{
+	fy_token_list_init(&fytr->list);
+	fytr->count = 0;
+}
+
+/* returns NULL when there is nothing to reuse */
+static inline FY_ALWAYS_INLINE struct fy_token *
+fy_token_recycle_pop(struct fy_token_recycle *fytr)
+{
+	struct fy_token *fyt;
+
+	fyt = fy_token_list_pop(&fytr->list);
+	if (fyt) {
+		assert(fytr->count > 0);
+		fytr->count--;
+	}
+
+	return fyt;
+}
+
+/* takes a cleaned token, which is freed when the list is full */
+static inline FY_ALWAYS_INLINE void
+fy_token_recycle_push(struct fy_token_recycle *fytr, struct fy_token *fyt)
+{
+	if (fytr->count >= FY_TOKEN_RECYCLE_MAX) {
+		free(fyt);
+		return;
+	}
+
+	fy_token_list_push(&fytr->list, fyt);
+	fytr->count++;
+}
+
+static inline void
+fy_token_recycle_drain(struct fy_token_recycle *fytr)
+{
+	struct fy_token *fyt;
+
+	while ((fyt = fy_token_recycle_pop(fytr)) != NULL)
+		free(fyt);
+
+	assert(fytr->count == 0);
+}
+
+void fy_token_clean_rl(struct fy_token_recycle *fytr, struct fy_token *fyt);
+void fy_token_list_unref_all_rl(struct fy_token_recycle *fytr, struct fy_token_list *fytl_tofree);
 
 static inline FY_ALWAYS_INLINE struct fy_token *
-fy_token_alloc_rl(struct fy_token_list *fytl)
+fy_token_alloc_rl(struct fy_token_recycle *fytr)
 {
 	struct fy_token *fyt;
 
 	fyt = NULL;
-	if (fytl)
-		fyt = fy_token_list_pop(fytl);
+	if (fytr)
+		fyt = fy_token_recycle_pop(fytr);
 	if (!fyt) {
 		fyt = malloc(sizeof(*fyt));
 		if (!fyt)
@@ -173,21 +233,21 @@ fy_token_alloc_rl(struct fy_token_list *fytl)
 }
 
 static inline FY_ALWAYS_INLINE void
-fy_token_free_rl(struct fy_token_list *fytl, struct fy_token *fyt)
+fy_token_free_rl(struct fy_token_recycle *fytr, struct fy_token *fyt)
 {
 	if (!fyt)
 		return;
 
-	fy_token_clean_rl(fytl, fyt);
+	fy_token_clean_rl(fytr, fyt);
 
-	if (fytl)
-		fy_token_list_push(fytl, fyt);
+	if (fytr)
+		fy_token_recycle_push(fytr, fyt);
 	else
 		free(fyt);
 }
 
 static inline FY_ALWAYS_INLINE void
-fy_token_unref_rl(struct fy_token_list *fytl, struct fy_token *fyt)
+fy_token_unref_rl(struct fy_token_recycle *fytr, struct fy_token *fyt)
 {
 	if (!fyt)
 		return;
@@ -195,7 +255,7 @@ fy_token_unref_rl(struct fy_token_list *fytl, struct fy_token *fyt)
 	assert(fyt->refs > 0);
 
 	if (--fyt->refs == 0)
-		fy_token_free_rl(fytl, fyt);
+		fy_token_free_rl(fytr, fyt);
 }
 
 static inline FY_ALWAYS_INLINE struct fy_token *
@@ -241,8 +301,8 @@ fy_token_list_unref_all(struct fy_token_list *fytl_tofree)
 }
 
 /* recycling aware */
-struct fy_token *fy_token_vcreate_rl(struct fy_token_list *fytl, enum fy_token_type type, va_list ap);
-struct fy_token *fy_token_create_rl(struct fy_token_list *fytl, enum fy_token_type type, ...);
+struct fy_token *fy_token_vcreate_rl(struct fy_token_recycle *fytr, enum fy_token_type type, va_list ap);
+struct fy_token *fy_token_create_rl(struct fy_token_recycle *fytr, enum fy_token_type type, ...);
 
 struct fy_token *fy_token_vcreate(enum fy_token_type type, va_list ap);
 struct fy_token *fy_token_create(enum fy_token_type type, ...);

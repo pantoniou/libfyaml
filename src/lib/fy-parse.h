@@ -256,10 +256,10 @@ struct fy_parser {
 	struct fy_streaming_alias_list recycled_streaming_alias;
 
 	struct fy_eventp_list recycled_eventp;
-	struct fy_token_list recycled_token;
+	struct fy_token_recycle recycled_token;
 
 	struct fy_eventp_list *recycled_eventp_list;
-	struct fy_token_list *recycled_token_list;
+	struct fy_token_recycle *recycled_token_list;
 
 	/* the diagnostic object */
 	struct fy_diag *diag;

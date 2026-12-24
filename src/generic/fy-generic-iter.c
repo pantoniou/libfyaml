@@ -60,7 +60,7 @@ int fy_generic_iterator_setup(struct fy_generic_iterator *fygi, const struct fy_
 	fygi->suppress_recycling = fygi->suppress_recycling_force;
 
 	fy_eventp_list_init(&fygi->recycled_eventp);
-	fy_token_list_init(&fygi->recycled_token);
+	fy_token_recycle_init(&fygi->recycled_token);
 
 	if (!fygi->suppress_recycling) {
 		fygi->recycled_eventp_list = &fygi->recycled_eventp;
@@ -109,7 +109,6 @@ int fy_generic_iterator_setup(struct fy_generic_iterator *fygi, const struct fy_
 
 void fy_generic_iterator_cleanup(struct fy_generic_iterator *fygi)
 {
-	struct fy_token *fyt;
 	struct fy_eventp *fyep;
 
 	fy_document_state_unref(fygi->fyds);
@@ -122,8 +121,7 @@ void fy_generic_iterator_cleanup(struct fy_generic_iterator *fygi)
 	fygi->stack_alloc = sizeof(fygi->in_place) / sizeof(fygi->in_place[0]);
 	fygi->stack = fygi->in_place;
 
-	while ((fyt = fy_token_list_pop(&fygi->recycled_token)) != NULL)
-		fy_token_free(fyt);
+	fy_token_recycle_drain(&fygi->recycled_token);
 
 	while ((fyep = fy_eventp_list_pop(&fygi->recycled_eventp)) != NULL)
 		fy_eventp_free(fyep);

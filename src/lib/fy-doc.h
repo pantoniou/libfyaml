@@ -265,10 +265,10 @@ struct fy_document_iterator {
 	bool suppress_recycling : 1;
 
 	struct fy_eventp_list recycled_eventp;
-	struct fy_token_list recycled_token;
+	struct fy_token_recycle recycled_token;
 
 	struct fy_eventp_list *recycled_eventp_list;	/* NULL when suppressing */
-	struct fy_token_list *recycled_token_list;	/* NULL when suppressing */
+	struct fy_token_recycle *recycled_token_list;	/* NULL when suppressing */
 
 	unsigned int stack_top;
 	unsigned int stack_alloc;

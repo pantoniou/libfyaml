@@ -7551,7 +7551,7 @@ int fy_document_iterator_setup(struct fy_document_iterator *fydi, const struct f
 	fydi->suppress_recycling = fydi->suppress_recycling_force;
 
 	fy_eventp_list_init(&fydi->recycled_eventp);
-	fy_token_list_init(&fydi->recycled_token);
+	fy_token_recycle_init(&fydi->recycled_token);
 
 	if (!fydi->suppress_recycling) {
 		fydi->recycled_eventp_list = &fydi->recycled_eventp;
@@ -7594,7 +7594,6 @@ int fy_document_iterator_setup(struct fy_document_iterator *fydi, const struct f
 
 void fy_document_iterator_cleanup(struct fy_document_iterator *fydi)
 {
-	struct fy_token *fyt;
 	struct fy_eventp *fyep;
 
 	/* free the stack if it's not the inplace one */
@@ -7604,8 +7603,7 @@ void fy_document_iterator_cleanup(struct fy_document_iterator *fydi)
 	fydi->stack_alloc = sizeof(fydi->in_place) / sizeof(fydi->in_place[0]);
 	fydi->stack = fydi->in_place;
 
-	while ((fyt = fy_token_list_pop(&fydi->recycled_token)) != NULL)
-		fy_token_free(fyt);
+	fy_token_recycle_drain(&fydi->recycled_token);
 
 	while ((fyep = fy_eventp_list_pop(&fydi->recycled_eventp)) != NULL)
 		fy_eventp_free(fyep);

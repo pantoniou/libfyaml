@@ -32,7 +32,7 @@ static int fy_emitter_null_output(struct fy_emitter *fye, enum fy_emitter_write_
 
 void fy_emit_save_ctx_cleanup(struct fy_emitter *emit, struct fy_emit_save_ctx *sc);
 
-static inline struct fy_token_list *token_recycle_list(struct fy_emitter *emit, struct fy_parser *fyp)
+static inline struct fy_token_recycle *token_recycle_list(struct fy_emitter *emit, struct fy_parser *fyp)
 {
 	if (fyp && fyp->recycled_token_list)
 		return fyp->recycled_token_list;
@@ -3280,7 +3280,7 @@ int fy_emit_setup(struct fy_emitter *emit, const struct fy_emitter_cfg *cfg)
 	emit->sc_stack_alloc = sizeof(emit->sc_stack_inplace)/sizeof(emit->sc_stack_inplace[0]);
 
 	fy_eventp_list_init(&emit->recycled_eventp);
-	fy_token_list_init(&emit->recycled_token);
+	fy_token_recycle_init(&emit->recycled_token);
 
 	/* suppress recycling if we must */
 	emit->suppress_recycling_force = getenv("FY_VALGRIND") && !getenv("FY_VALGRIND_RECYCLING");
@@ -3315,7 +3315,6 @@ static void fy_emit_json_recs_free(struct fy_emitter *emit);
 void fy_emit_cleanup(struct fy_emitter *emit)
 {
 	struct fy_eventp *fyep;
-	struct fy_token *fyt;
 
 	/* call the finalizer if it exists */
 	if (emit->finalizer)
@@ -3325,8 +3324,7 @@ void fy_emit_cleanup(struct fy_emitter *emit)
 	while (emit->sc_stack_top > 0)
 		fy_emit_save_ctx_cleanup(emit, &emit->sc_stack[--emit->sc_stack_top]);
 
-	while ((fyt = fy_token_list_pop(&emit->recycled_token)) != NULL)
-		fy_token_free(fyt);
+	fy_token_recycle_drain(&emit->recycled_token);
 
 	while ((fyep = fy_eventp_list_pop(&emit->recycled_eventp)) != NULL)
 		fy_eventp_free(fyep);
