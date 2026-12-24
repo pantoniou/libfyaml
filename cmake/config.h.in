@@ -44,7 +44,7 @@
 #cmakedefine HAVE_ASAN
 
 /* Define to 1 if developer mode is enabled */
-#cmakedefine HAVE_DEVMODE
+#cmakedefine01 HAVE_DEVMODE
 
 /* Define to 1 if PORTABLE_TARGET is enabled */
 #cmakedefine HAVE_PORTABLE_TARGET

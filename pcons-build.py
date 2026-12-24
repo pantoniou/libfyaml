@@ -221,7 +221,7 @@ config_vars: dict[str, str] = {
     "HAVE_STATIC": "1",
     "HAVE_STATIC_TOOLS": "",
     "HAVE_ASAN": "1" if have_asan else "",
-    "HAVE_DEVMODE": "",
+    "HAVE_DEVMODE": "0",
     "HAVE_PORTABLE_TARGET": "",
     "TARGET_HAS_SSE2": "1" if target_has_sse2 else "0",
     "TARGET_HAS_SSE41": "1" if target_has_sse41 else "0",
