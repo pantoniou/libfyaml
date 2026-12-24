@@ -832,6 +832,41 @@ START_TEST(parse_bug_block_scalar_after_properties)
 }
 END_TEST
 
+/* Issue #511: an unknown directive needs a document start, like the known ones */
+START_TEST(parse_bug_reserved_directive)
+{
+	static const struct {
+		const char *yaml;
+		bool ok;
+	} cases[] = {
+		{ "%FOO bar\n---\nx: 1\n",	true },
+		{ "a: 1\n...\n%FOO\n---\nb\n",	true },
+		{ "a\n%FOO\n",			true },		/* scalar text */
+		{ "%FOO bar\nx: 1\n",		false },
+		{ "%FOO bar\n",			false },
+		{ "---\n%FOO bar\n",		false },
+		{ "---\na: 1\n%FOO bar\n",	false },
+	};
+	struct fy_parse_cfg cfg = { .flags = FYPCF_QUIET };
+	struct fy_parser *fyp;
+	struct fy_event *fye;
+	size_t i;
+
+	for (i = 0; i < ARRAY_SIZE(cases); i++) {
+		fyp = fy_parser_create(&cfg);
+		ck_assert_ptr_ne(fyp, NULL);
+		ck_assert_int_eq(fy_parser_set_string(fyp, cases[i].yaml, FY_NT), 0);
+
+		while ((fye = fy_parser_parse(fyp)) != NULL)
+			fy_parser_event_free(fyp, fye);
+
+		ck_assert_msg(!fy_parser_get_stream_error(fyp) == cases[i].ok,
+			      "case %zu: expected %s", i, cases[i].ok ? "success" : "error");
+		fy_parser_destroy(fyp);
+	}
+}
+END_TEST
+
 void libfyaml_case_parse_bugs(struct fy_check_suite *cs)
 {
 	struct fy_check_testcase *ctc;
@@ -871,6 +906,9 @@ void libfyaml_case_parse_bugs(struct fy_check_suite *cs)
 
 	/* Issue #466: a long number in a %YAML directive */
 	fy_check_testcase_add_test(ctc, parse_bug_yaml_version_long_number);
+
+	/* Issue #511: an unknown directive */
+	fy_check_testcase_add_test(ctc, parse_bug_reserved_directive);
 
 	/* Issue #454: a shorthand tag in a flow collection */
 	fy_check_testcase_add_test(ctc, parse_bug_flow_tag_before_flow_end);
