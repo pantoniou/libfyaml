@@ -4514,6 +4514,10 @@ fy_node_by_path_internal(struct fy_node *fyn,
 			while (s < e && isspace((unsigned char)*s))
 				s++;
 
+			/* the path may end here; never read past e */
+			if (s >= e)
+				return NULL;
+
 			c = *s;
 			if (c == '[')
 				s++;
@@ -4538,7 +4542,8 @@ fy_node_by_path_internal(struct fy_node *fyn,
 			while (s < e && isspace((unsigned char)*s))
 				s++;
 
-			if (c == '[' && *s++ != ']')
+			/* missing ']' at the end of the path is an error, not a read past e */
+			if (c == '[' && (s >= e || *s++ != ']'))
 				return NULL;
 
 			while (s < e && isspace((unsigned char)*s))
