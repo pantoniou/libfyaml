@@ -81,7 +81,8 @@ fy_document_builder_create(const struct fy_document_builder_cfg *cfg)
 	fydb->in_stream = false;
 	fydb->doc_done = false;
 	fydb->alloc = fy_depth_limit();	/* always start with this */
-	fydb->max_depth = (cfg->parse_cfg.flags & FYPCF_DISABLE_DEPTH_LIMIT) ? 0 : fy_depth_limit();
+	fydb->max_depth = (cfg->parse_cfg.flags & FYPCF_DISABLE_DEPTH_LIMIT) ?
+				fy_depth_limit_max() : fy_depth_limit();
 
 	fydb->stack = malloc(fydb->alloc * sizeof(*fydb->stack));
 	if (!fydb->stack)

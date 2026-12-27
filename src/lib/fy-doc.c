@@ -1297,11 +1297,25 @@ bool fy_node_compare_user(struct fy_node *fyn1, struct fy_node *fyn2,
 			break;
 		}
 
-		fynpp1 = alloca(sizeof(*fynpp1) * (count1 + 1));
+		/*
+		 * The pair array is as large as the mapping itself, and the
+		 * mapping comes from the document, so it must not be placed
+		 * on the stack; a large enough mapping would overflow it.
+		 */
+		fynpp1 = malloc(sizeof(*fynpp1) * (count1 + 1));
+		if (!fynpp1) {
+			ret = false;
+			break;
+		}
 		fy_node_mapping_fill_array(fyn1, fynpp1, count1);
 		fy_node_mapping_perform_sort(fyn1, sort_fn, sort_fn_arg, fynpp1, count1);
 
-		fynpp2 = alloca(sizeof(*fynpp2) * (count2 + 1));
+		fynpp2 = malloc(sizeof(*fynpp2) * (count2 + 1));
+		if (!fynpp2) {
+			free(fynpp1);
+			ret = false;
+			break;
+		}
 		fy_node_mapping_fill_array(fyn2, fynpp2, count2);
 		fy_node_mapping_perform_sort(fyn2, sort_fn, sort_fn_arg, fynpp2, count2);
 
@@ -1319,6 +1333,9 @@ bool fy_node_compare_user(struct fy_node *fyn1, struct fy_node *fyn2,
 		}
 		if (i >= count1)
 			ret = true;
+
+		free(fynpp2);
+		free(fynpp1);
 
 		break;
 
