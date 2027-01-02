@@ -1031,10 +1031,10 @@ struct fy_token *fy_node_token(struct fy_node *fyn)
 		goto err_out;
 
 	fyi = fy_input_from_malloc_data(buf, FY_NT, &atom, true);
-	if (!fyi) {
-		free(buf);
+	if (!fyi)
 		goto err_out;
-	}
+	/* the input owns the buffer now, and releases it */
+	buf = NULL;
 
 	fyt = fy_token_create(FYTT_INPUT_MARKER, &atom);
 	if (!fyt)
