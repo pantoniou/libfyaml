@@ -28,6 +28,7 @@
 #include "fy-utils.h"
 
 #include "fy-check.h"
+#include "libfyaml-test-alloc-fail.h"
 
 static const struct fy_parse_cfg default_parse_cfg = {
 	.search_path = "",
@@ -254,12 +255,46 @@ START_TEST(rename_no_replace)
 END_TEST
 #endif
 
+#ifdef HAVE_LINKER_WRAP_MALLOC
+/* fail each allocation of fy_node_token() in turn, none may double free */
+START_TEST(node_token_alloc_failure)
+{
+	struct fy_document *fyd;
+	struct fy_node *fyn;
+	struct fy_token *fyt;
+	unsigned int n;
+
+	fyd = fy_document_create(NULL);
+	ck_assert_ptr_ne(fyd, NULL);
+	fyn = fy_node_create_sequence(fyd);
+	ck_assert_ptr_ne(fyn, NULL);
+	fy_node_mark_synthetic(fyn);
+
+	for (n = 1; n <= 1024; n++) {
+		fy_alloc_fail_arm(n);
+		fyt = fy_node_token(fyn);
+		fy_alloc_fail_disarm();
+		fy_token_unref(fyt);
+		if (fy_alloc_fail_seen() < n)
+			break;
+	}
+	ck_assert_uint_le(n, 1024);
+
+	fy_node_free(fyn);
+	fy_document_destroy(fyd);
+}
+END_TEST
+#endif
+
 void libfyaml_case_private(struct fy_check_suite *cs)
 {
 	struct fy_check_testcase *ctc;
 
 	ctc = fy_check_suite_add_test_case(cs, "private");
 
+#ifdef HAVE_LINKER_WRAP_MALLOC
+	fy_check_testcase_add_test(ctc, node_token_alloc_failure);
+#endif
 	fy_check_testcase_add_test(ctc, parser_setup);
 	fy_check_testcase_add_test(ctc, scan_simple);
 	fy_check_testcase_add_test(ctc, parse_simple);
